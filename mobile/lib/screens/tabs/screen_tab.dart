@@ -69,7 +69,10 @@ class _ScreenTabState extends State<ScreenTab> with WidgetsBindingObserver {
   bool _streaming = false;
   bool _draining = false;
   bool _showHint = true;
-  String _quality = 'medium';
+  late String _quality = widget.settings?.screenQuality ?? 'medium';
+
+  /// Full screen: the buttons are shown (true) or hidden behind a handle.
+  bool _controls = true;
   int? _monitor;
   int? _cursorX, _cursorY;
   int _frames = 0, _bytes = 0;
@@ -171,6 +174,8 @@ class _ScreenTabState extends State<ScreenTab> with WidgetsBindingObserver {
     super.didUpdateWidget(old);
     if (widget.active && !old.active) _start();
     if (!widget.active && old.active) _stop();
+    // Each time full screen starts, the controls are there.
+    if (widget.fullscreen && !old.fullscreen) _controls = true;
   }
 
   @override
@@ -350,7 +355,10 @@ class _ScreenTabState extends State<ScreenTab> with WidgetsBindingObserver {
   void _restart({int? monitor, String? quality}) {
     if (monitor != null && monitor != _monitor) _viewport.reset();
     _monitor = monitor ?? _monitor;
-    _quality = quality ?? _quality;
+    if (quality != null && quality != _quality) {
+      _quality = quality;
+      widget.settings?.setScreenQuality(quality);
+    }
     if (_streaming || _error != null) _start();
   }
 
@@ -362,6 +370,60 @@ class _ScreenTabState extends State<ScreenTab> with WidgetsBindingObserver {
     _setSystemFullscreen(on);
     widget.onFullscreen?.call(on);
   }
+
+  /// The full-screen buttons: out of full screen, pointer mode, keyboard, hide.
+  Widget _fullscreenControls() => Container(
+    key: const ValueKey('fullscreen-controls'),
+    padding: const EdgeInsets.all(6),
+    decoration: BoxDecoration(color: const Color(0xD91E1E20), borderRadius: BorderRadius.circular(999)),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        RoundButton(
+          icon: Icons.fullscreen_exit_rounded,
+          tooltip: 'Exit full screen',
+          onPressed: _toggleFullscreen,
+          background: Colors.transparent,
+          foreground: Colors.white,
+        ),
+        _modeButton(background: Colors.transparent, foreground: Colors.white),
+        if (widget.onKeyboard != null) ...[const SizedBox(width: 4), _typeButton()],
+        RoundButton(
+          icon: Icons.keyboard_arrow_down_rounded,
+          tooltip: 'Hide controls',
+          onPressed: () => setState(() => _controls = false),
+          background: Colors.transparent,
+          foreground: Colors.white,
+        ),
+      ],
+    ),
+  );
+
+  /// What stays at the bottom edge while the controls are hidden: one tap
+  /// brings them back. (A tap on the picture itself is a click on the computer.)
+  Widget _controlsHandle() => Semantics(
+    key: const ValueKey('fullscreen-handle'),
+    button: true,
+    label: 'Show controls',
+    child: Tooltip(
+      message: 'Show controls',
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => setState(() => _controls = true),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(40, 14, 40, 6),
+          child: Container(
+            width: 56,
+            height: 5,
+            decoration: BoxDecoration(
+              color: const Color(0x66FFFFFF),
+              borderRadius: BorderRadius.circular(999),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
 
   void _pointAt(Offset local, Size size, MouseBtn button) {
     if (!_streaming) return;
@@ -635,26 +697,9 @@ class _ScreenTabState extends State<ScreenTab> with WidgetsBindingObserver {
             child: SafeArea(
               top: false,
               child: Center(
-                child: Container(
-                  padding: const EdgeInsets.all(6),
-                  decoration: BoxDecoration(
-                    color: const Color(0xD91E1E20),
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      RoundButton(
-                        icon: Icons.fullscreen_exit_rounded,
-                        tooltip: 'Exit full screen',
-                        onPressed: _toggleFullscreen,
-                        background: Colors.transparent,
-                        foreground: Colors.white,
-                      ),
-                      _modeButton(background: Colors.transparent, foreground: Colors.white),
-                      if (widget.onKeyboard != null) ...[const SizedBox(width: 4), _typeButton()],
-                    ],
-                  ),
+                child: AnimatedSwitcher(
+                  duration: PdMotion.move,
+                  child: _controls ? _fullscreenControls() : _controlsHandle(),
                 ),
               ),
             ),

@@ -23,6 +23,7 @@ class AppSettings extends ChangeNotifier {
   static const _kSpeed = 'pairdesk.settings.pointerSpeed';
   static const _kNatural = 'pairdesk.settings.naturalScroll';
   static const _kScreenTouchpad = 'pairdesk.settings.screenTouchpad';
+  static const _kScreenQuality = 'pairdesk.settings.screenQuality';
 
   static const minSpeed = 0.5;
   static const maxSpeed = 2.5;
@@ -66,6 +67,18 @@ class AppSettings extends ChangeNotifier {
   bool get screenTouchpad => _prefs.getBool(_kScreenTouchpad) ?? true;
   Future<void> setScreenTouchpad(bool on) async {
     await _prefs.setBool(_kScreenTouchpad, on);
+    notifyListeners();
+  }
+
+  /// Screen view picture quality: low, medium or high. Kept, so a new view
+  /// (full screen, a new connection) starts at the one that was chosen.
+  String get screenQuality {
+    final q = _prefs.getString(_kScreenQuality);
+    return q == 'low' || q == 'high' ? q! : 'medium';
+  }
+
+  Future<void> setScreenQuality(String q) async {
+    await _prefs.setString(_kScreenQuality, q);
     notifyListeners();
   }
 }

@@ -502,6 +502,10 @@ class _ControlScreenState extends State<ControlScreen> with WidgetsBindingObserv
                   if (!_fullscreen) _header(),
                   if (!_fullscreen) _banners(),
                   Expanded(
+                    // A key, so full screen (which drops the header and the
+                    // banners above) keeps the tabs and their state, such as
+                    // the screen view's quality, instead of rebuilding them.
+                    key: const ValueKey('tabs'),
                     child: FadeIndexedStack(
                       index: _tab,
                       children: [
