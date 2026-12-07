@@ -56,6 +56,30 @@ jobs:
           grep -q "<release version=\"$cargo\"" packaging/linux/me.madhushan.pairdesk.metainfo.xml ||
             { echo "::error::add a <release version=\"$cargo\"> to packaging/linux/me.madhushan.pairdesk.metainfo.xml"; exit 1; }
           echo "version=$cargo" >> "$GITHUB_OUTPUT"
+      # Stop in seconds, not after an hour of building: publishing a version
+      # that already has a release always fails at the very last step.
+      - name: Check that this version isn't released yet
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.v.outputs.version }}
+        run: |
+          tag="v$VERSION"
+          taken=""
+          # A tag push brings its own tag; only a release makes it a repeat.
+          if [ "${GITHUB_REF_TYPE}" != tag ] && git ls-remote --exit-code --tags origin "refs/tags/$tag" > /dev/null 2>&1; then
+            taken="the tag $tag already exists"
+          fi
+          if gh release view "$tag" > /dev/null 2>&1; then
+            taken="the release $tag already exists"
+          fi
+          [ -n "$taken" ] || { echo "$tag is new"; exit 0; }
+          msg="$taken, so this run cannot publish it. Bump the version first (agent/Cargo.toml, relay/Cargo.toml, both Cargo.lock files, mobile/pubspec.yaml with a higher build number, a <release> in packaging/linux/me.madhushan.pairdesk.metainfo.xml, docs/releases/$tag.md, fastlane changelogs for the new build), push, and run again."
+          if [ "$DRY_RUN" = true ]; then
+            echo "::warning::$msg (this is a dry run, so it goes on)"
+          else
+            echo "::error::$msg"
+            exit 1
+          fi
 
   windows:
     name: Windows agent and Store package

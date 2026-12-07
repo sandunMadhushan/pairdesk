@@ -1,0 +1,2 @@
+• Fix: the screen view no longer drops to Medium quality in full screen
+• New: hide the full-screen buttons and bring them back with the handle at the bottom edge
